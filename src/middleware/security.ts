@@ -3,11 +3,10 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { env } from '../config/env';
 
-const allowedOrigins = env.CORS_ORIGIN.split(',')
-  .map((o) => o.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
-
 function isOriginAllowed(origin: string): boolean {
+  const allowedOrigins = env.CORS_ORIGIN.split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
   const normalized = origin.replace(/\/+$/, '');
   return allowedOrigins.some((pattern) => {
     if (pattern === normalized) {
@@ -28,7 +27,7 @@ export const helmetMiddleware = helmet({
   contentSecurityPolicy: true,
   crossOriginEmbedderPolicy: true,
   crossOriginResourcePolicy: { policy: 'cross-origin' },
-  hsts: env.NODE_ENV === 'production',
+  hsts: process.env.NODE_ENV === 'production',
 });
 
 export const corsMiddleware = cors({

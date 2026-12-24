@@ -1,7 +1,12 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
-dotenv.config();
+// Load .env only in local Node.js environments (no-op in Cloudflare Workers)
+try {
+  dotenv.config();
+} catch {
+  // Ignore when filesystem is unavailable
+}
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -21,11 +26,26 @@ const envSchema = z.object({
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
 });
 
-const parsed = envSchema.safeParse(process.env);
+let cachedEnv: z.infer<typeof envSchema> | undefined;
 
-if (!parsed.success) {
-  console.error('Invalid environment configuration:', parsed.error.flatten().fieldErrors);
-  process.exit(1);
+export function getEnv(): z.infer<typeof envSchema> {
+  if (cachedEnv) {
+    return cachedEnv;
+  }
+
+  const parsed = envSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const details = parsed.error.flatten().fieldErrors;
+    console.error(JSON.stringify({ level: 'error', msg: 'Invalid environment configuration', details }));
+    throw new Error(`Invalid environment configuration: ${JSON.stringify(details)}`);
+  }
+
+  cachedEnv = parsed.data;
+  return cachedEnv;
 }
 
-export const env = parsed.data;
+export const env = new Proxy({} as z.infer<typeof envSchema>, {
+  get(_target, prop) {
+    return Reflect.get(getEnv(), prop);
+  },
+});

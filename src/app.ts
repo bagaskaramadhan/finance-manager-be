@@ -9,6 +9,7 @@ import { transactionsRouter } from './modules/transactions/transactions.routes';
 export function createApp() {
   const app = express();
 
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(helmetMiddleware);
   app.use(corsMiddleware);
