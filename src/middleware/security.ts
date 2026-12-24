@@ -63,7 +63,7 @@ function isOriginAllowed(origin: string): boolean {
     // Support wildcard subdomain patterns like https://*.vercel.app
     if (pattern.includes('*.')) {
       const escaped = pattern
-        .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
         .replace('\\*\\.', '([a-zA-Z0-9-]+\\.)+');
       return new RegExp(`^${escaped}$`).test(normalized);
     }
