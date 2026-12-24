@@ -43,3 +43,5 @@ export function createApp() {
 
   return app;
 }
+
+// test export for Cloudflare Workers
