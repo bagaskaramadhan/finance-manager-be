@@ -1,7 +1,55 @@
 import cors from 'cors';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, type ClientRateLimitInfo, type Store } from 'express-rate-limit';
 import helmet from 'helmet';
 import { env } from '../config/env';
+
+class PassiveMemoryStore implements Store {
+  private windowMs = 15 * 60 * 1000;
+  private hits = new Map<string, { totalHits: number; resetTime: number }>();
+
+  init(options: { windowMs: number }): void {
+    this.windowMs = options.windowMs;
+  }
+
+  increment(key: string): ClientRateLimitInfo {
+    const now = Date.now();
+    const existing = this.hits.get(key);
+
+    if (!existing || existing.resetTime <= now) {
+      const resetTime = now + this.windowMs;
+      this.hits.set(key, { totalHits: 1, resetTime });
+      this.cleanupExpired(now);
+      return { totalHits: 1, resetTime: new Date(resetTime) };
+    }
+
+    existing.totalHits += 1;
+    return { totalHits: existing.totalHits, resetTime: new Date(existing.resetTime) };
+  }
+
+  decrement(key: string): void {
+    const existing = this.hits.get(key);
+    if (existing && existing.totalHits > 0) {
+      existing.totalHits -= 1;
+    }
+  }
+
+  resetKey(key: string): void {
+    this.hits.delete(key);
+  }
+
+  resetAll(): void {
+    this.hits.clear();
+  }
+
+  private cleanupExpired(now: number): void {
+    if (this.hits.size <= 1000) return;
+    for (const [k, entry] of this.hits) {
+      if (entry.resetTime <= now) {
+        this.hits.delete(k);
+      }
+    }
+  }
+}
 
 function isOriginAllowed(origin: string): boolean {
   const allowedOrigins = env.CORS_ORIGIN.split(',')
@@ -48,11 +96,22 @@ export const corsMiddleware = cors({
   credentials: true,
 });
 
+function getClientIp(req: { headers: Record<string, string | string[] | undefined>; ip?: string }): string {
+  const cfIp = req.headers['cf-connecting-ip'];
+  if (typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.trim()) return xff.split(',')[0]!.trim();
+  return req.ip || '127.0.0.1';
+}
+
 export const apiRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: 200,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+  keyGenerator: getClientIp,
+  validate: { ip: false, keyGeneratorIpFallback: false, singleCount: false },
+  store: new PassiveMemoryStore(),
   message: {
     success: false,
     error: {
@@ -68,6 +127,9 @@ export const authRateLimiter = rateLimit({
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   skipSuccessfulRequests: false,
+  keyGenerator: getClientIp,
+  validate: { ip: false, keyGeneratorIpFallback: false, singleCount: false },
+  store: new PassiveMemoryStore(),
   message: {
     success: false,
     error: {

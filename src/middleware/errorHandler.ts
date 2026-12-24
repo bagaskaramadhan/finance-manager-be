@@ -68,9 +68,15 @@ export function errorHandler(
     return;
   }
 
-  if (env.NODE_ENV !== 'production') {
-    console.error('[Unhandled Error]', err);
-  }
+  console.error(
+    JSON.stringify({
+      level: 'error',
+      msg: 'Unhandled request error',
+      name: err instanceof Error ? err.name : typeof err,
+      message: err instanceof Error ? err.message : String(err),
+      stack: env.NODE_ENV !== 'production' && err instanceof Error ? err.stack : undefined,
+    }),
+  );
 
   res.status(500).json({
     success: false,
