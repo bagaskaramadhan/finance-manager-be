@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum AccountType {
+  BANK
+  E_WALLET
+  CASH
+  INVESTMENT
+  SAVINGS
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+  SAVING
+}
+
+enum GoalStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  name          String         @db.VarChar(100)
+  email         String         @unique @db.VarChar(255)
+  passwordHash  String         @map("password_hash") @db.VarChar(255)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  accounts      Account[]
+  transactions  Transaction[]
+  goals         Goal[]
+  revokedTokens RevokedToken[]
+
+  @@map("users")
+}
+
+model RevokedToken {
+  jti       String   @id @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt Int      @map("expires_at")
+  revokedAt DateTime @default(now()) @map("revoked_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("revoked_tokens")
+}
+
+model Account {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  name      String      @db.VarChar(100)
+  type      AccountType
+  currency  String      @default("IDR") @db.VarChar(3)
+  balance   BigInt      @default(0)
+  isActive  Boolean     @default(true) @map("is_active")
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceTransactions   Transaction[] @relation("SourceAccount")
+  incomingTransactions Transaction[] @relation("DestinationAccount")
+  linkedGoals          Goal[]
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Transaction {
+  id                   String          @id @default(uuid()) @db.Uuid
+  userId               String          @map("user_id") @db.Uuid
+  accountId            String          @map("account_id") @db.Uuid
+  destinationAccountId String?         @map("destination_account_id") @db.Uuid
+  type                 TransactionType
+  amount               BigInt
+  category             String          @db.VarChar(60)
+  description          String?         @db.VarChar(500)
+  occurredAt           DateTime        @default(now()) @map("occurred_at")
+  createdAt            DateTime        @default(now()) @map("created_at")
+
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account            Account  @relation("SourceAccount", fields: [accountId], references: [id], onDelete: Restrict)
+  destinationAccount Account? @relation("DestinationAccount", fields: [destinationAccountId], references: [id], onDelete: Restrict)
+
+  @@index([userId, occurredAt(sort: Desc)])
+  @@index([accountId])
+  @@map("transactions")
+}
+
+model Goal {
+  id              String     @id @default(uuid()) @db.Uuid
+  userId          String     @map("user_id") @db.Uuid
+  linkedAccountId String?    @map("linked_account_id") @db.Uuid
+  name            String     @db.VarChar(120)
+  targetAmount    BigInt     @map("target_amount")
+  currentAmount   BigInt     @default(0) @map("current_amount")
+  deadline        DateTime?
+  status          GoalStatus @default(IN_PROGRESS)
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  linkedAccount Account? @relation(fields: [linkedAccountId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("goals")
+}
