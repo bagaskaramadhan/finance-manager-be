@@ -311,5 +311,31 @@ describe('Finance Manager API E2E Tests (PostgreSQL + Prisma)', () => {
     });
     assert.equal(loginRes.status, 200);
     assert.ok(loginRes.json.data.accessToken);
+
+    // 13. Google OAuth init redirects to Google with signed state & blocks untrusted redirect_uri
+    const googleInitRes = await fetch(`${baseUrl}/api/auth/google`, {
+      redirect: 'manual',
+    });
+    assert.equal(googleInitRes.status, 302);
+    const location = googleInitRes.headers.get('location') ?? '';
+    assert.ok(location.startsWith('https://accounts.google.com/o/oauth2/v2/auth?'));
+    const googleUrl = new URL(location);
+    assert.equal(googleUrl.searchParams.get('client_id'), process.env.GOOGLE_CLIENT_ID);
+    assert.equal(googleUrl.searchParams.get('redirect_uri'), process.env.GOOGLE_REDIRECT_URI);
+    assert.ok(googleUrl.searchParams.get('state'));
+
+    const openRedirectRes = await request(
+      'GET',
+      '/api/auth/google?redirect_uri=https://evil.example.com/steal',
+    );
+    assert.equal(openRedirectRes.status, 403);
+    assert.equal(openRedirectRes.json.error?.code, 'REDIRECT_URI_NOT_ALLOWED');
+
+    const badCallbackRes = await request(
+      'GET',
+      '/api/auth/google/callback?code=fake-code&state=invalid-state',
+    );
+    assert.equal(badCallbackRes.status, 400);
+    assert.equal(badCallbackRes.json.error?.code, 'INVALID_OAUTH_STATE');
   });
 });
