@@ -24,6 +24,9 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.string().min(1).default('1d'),
   CORS_ORIGIN: z.string().default('http://localhost:5173,https://*.vercel.app'),
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
+  GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
+  GOOGLE_REDIRECT_URI: z.string().trim().url().optional(),
 });
 
 let cachedEnv: z.infer<typeof envSchema> | undefined;

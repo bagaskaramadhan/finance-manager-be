@@ -51,7 +51,7 @@ class PassiveMemoryStore implements Store {
   }
 }
 
-function isOriginAllowed(origin: string): boolean {
+export function isOriginAllowed(origin: string): boolean {
   const allowedOrigins = env.CORS_ORIGIN.split(',')
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);

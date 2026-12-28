@@ -21,5 +21,29 @@ export const loginSchema = z
   })
   .strict();
 
+export const googleAuthInitQuerySchema = z
+  .object({
+    redirect_uri: z.string().trim().url('redirect_uri tidak valid').optional(),
+  })
+  .strict();
+
+export const googleCallbackQuerySchema = z
+  .object({
+    code: z.string().min(1, 'Authorization code wajib ada').optional(),
+    state: z.string().min(1, 'State wajib ada').optional(),
+    error: z.string().optional(),
+    error_description: z.string().optional(),
+  })
+  .passthrough();
+
+export const googleTokenLoginSchema = z
+  .object({
+    idToken: z.string().min(1, 'Google ID token wajib diisi'),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type GoogleAuthInitQuery = z.infer<typeof googleAuthInitQuerySchema>;
+export type GoogleCallbackQuery = z.infer<typeof googleCallbackQuerySchema>;
+export type GoogleTokenLoginInput = z.infer<typeof googleTokenLoginSchema>;
